@@ -30,6 +30,7 @@ import test_dashboard as dash_tests             # noqa: E402
 import test_dynamic_checks as dynamic_tests     # noqa: E402
 import test_incident_lifecycle as incident_tests  # noqa: E402
 import test_intelligence as intelligence_tests       # noqa: E402
+import test_intelligence_engine as engine_tests       # noqa: E402
 import test_llm_backend as llm_tests                # noqa: E402
 import test_modules as module_tests                # noqa: E402
 import test_proxy_config as proxy_tests         # noqa: E402
@@ -80,6 +81,9 @@ SUITES = (
     ("intelligence -- grants, scoped views, both invariants, discovery and "
      "the one-call cycle",
      intelligence_tests.TESTS),
+    ("engine -- the platform check that turns repeated analysis-cycle "
+     "failures into an incident",
+     engine_tests.TESTS),
     ("llm -- the OpenAI-compatible client: one request, bounded, key never echoed",
      llm_tests.TESTS),
     ("system -- the local host's own resources: load, memory, disk, mdstat, "

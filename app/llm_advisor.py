@@ -21,6 +21,7 @@ and N leaks instead of one bounded pack.
 
 import http.client
 import json
+import re
 import urllib.error
 import urllib.request
 
@@ -50,6 +51,38 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 # The opener is stateless and holds the single policy a client may have.
 _OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _http_error(exc):
+    """TURN AN HTTP STATUS INTO A MODEL ERROR, KEEPING THE PROVIDER'S REASON.
+
+    A provider body often names the fix ("max_tokens above the model limit")
+    where the bare code does not. Read a small slice of it, keep only an
+    error.message string, scrub any URLs it carries and cap its length.
+    """
+    reason = ""
+    try:
+        raw = exc.read(2048)
+    except Exception:                          # noqa: BLE001 - body optional
+        raw = b""
+    if raw:
+        try:
+            payload = json.loads(raw.decode())
+            text = None
+            if isinstance(payload, dict):
+                error = payload.get("error")
+                if isinstance(error, dict):
+                    text = error.get("message")
+        except (ValueError, AttributeError, TypeError):
+            # Not the expected JSON shape: no reason, the bare code stands.
+            text = None
+        if isinstance(text, str) and text.strip():
+            text = re.sub(r"https?://\S+", "<url>", text)
+            reason = " ".join(text.split())[:200]
+    if reason:
+        return ModelError("the model endpoint answered HTTP %s: %s"
+                          % (exc.code, reason))
+    return ModelError("the model endpoint answered HTTP %s" % exc.code)
 
 
 class OpenAIClient:
@@ -87,8 +120,7 @@ class OpenAIClient:
             with _OPENER.open(req, timeout=self.timeout_s) as resp:
                 raw = resp.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
-            raise ModelError("the model endpoint answered HTTP %s"
-                             % exc.code) from None
+            raise _http_error(exc) from None
         except http.client.HTTPException:
             # Includes IncompleteRead and BadStatusLine: the peer controlled
             # the bytes, so its text must not reach a traceback.
@@ -123,6 +155,41 @@ class OpenAIClient:
                 from None
         return (content, usage.get("prompt_tokens"),
                 usage.get("completion_tokens"))
+
+    def probe(self):
+        """ONE CHEAP COMPLETION AS A LIVENESS TEST. The reply is thrown away;
+        the status is the answer. A cycle that follows a model failure uses it
+        to decide in seconds whether the endpoint is still down."""
+        if not self.endpoint or not self.model:
+            raise ModelError(
+                "the model backend needs an endpoint and a model") from None
+        url = self.endpoint + "/v1/chat/completions"
+        body = json.dumps({
+            "model": self.model,
+            "max_tokens": 16,
+            "temperature": 0,
+            "messages": [{"role": "user", "content": "ping"}],
+        }).encode()
+        headers = {"Content-Type": "application/json"}
+        if self.key:
+            headers["Authorization"] = "Bearer %s" % self.key
+        req = urllib.request.Request(url, data=body, headers=headers,
+                                     method="POST")
+        try:
+            # The status is the whole answer; the body is never read or parsed.
+            with _OPENER.open(req, timeout=self.timeout_s) as resp:
+                pass
+        except urllib.error.HTTPError as exc:
+            raise _http_error(exc) from None
+        except http.client.HTTPException:
+            raise ModelError(
+                "the model endpoint returned a malformed response") from None
+        except OSError:
+            # URLError and TimeoutError are OSErrors; the key lives only in a
+            # header, so a fresh message is built rather than urllib's text.
+            raise ModelError(
+                "the model endpoint timed out or was unreachable") from None
+        return None
 
 
 class LlmAdvisor(advisors.Advisor):

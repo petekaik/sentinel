@@ -11,7 +11,7 @@ place nobody reads. As a check it gets a row, a colour, and a place in the
 incident history -- which is what makes it possible to answer "since when?" later.
 """
 
-from checks import Check, ok, unknown, fail
+from checks import Check, ok, unknown, fail, warn
 
 
 class SpecCoverage(Check):
@@ -174,6 +174,66 @@ class ModulesEnabled(Check):
             self.id, self.target,
             "%d module(s) enabled: %s" % (len(ids), ", ".join(ids)),
             subject="modules",
+        )
+
+
+class IntelligenceEngine(Check):
+    """Grade the monitor's own analysis engine as a fleet fact.
+
+    Every other check reports on the boxes; this one reports on the brain.
+    THE OLD FAILURE MODE RETURNS HERE: a green board while the engine dies
+    every cycle would read as a healthy monitor. So one failed cycle (an
+    error, or a pass stopped by its budget) is a WARN, three in a row are a
+    FAIL, and an engine that never ran or was never read is UNKNOWN, because
+    the monitor is not allowed to say nothing about itself.
+    """
+
+    id = "intelligence_engine"
+    target = "fleet"
+    spec = None
+
+    def run(self, ctx):
+        if not getattr(ctx.cfg, "intelligence_enabled", True):
+            return unknown(
+                self.id, self.target,
+                "the analysis engine is disabled by SENTINEL_INTELLIGENCE, "
+                "so nothing is analysed",
+                subject="intelligence",
+            )
+        cycles = getattr(ctx, "intelligence_cycles", None)
+        if cycles is None:
+            return unknown(
+                self.id, self.target,
+                "the store's intelligence cycles were not read this epoch",
+                subject="intelligence",
+            )
+        if not cycles:
+            return unknown(
+                self.id, self.target,
+                "no analysis cycle has run yet",
+                subject="intelligence",
+            )
+        bad = ("error", "budget")
+        latest = cycles[0]
+        detail = str(latest.get("detail") or "")[:300]
+        if len(cycles) >= 3 and all(c["status"] in bad for c in cycles[:3]):
+            return fail(
+                self.id, self.target,
+                "the last 3 analysis cycles failed; latest: %s" % detail,
+                subject="intelligence",
+                evidence={"statuses": [c["status"] for c in cycles[:3]],
+                          "latest_detail": detail},
+            )
+        if latest["status"] in bad:
+            return warn(
+                self.id, self.target,
+                "the latest analysis cycle failed: %s" % detail,
+                subject="intelligence",
+            )
+        return ok(
+            self.id, self.target,
+            "latest analysis cycle: %s" % latest["status"],
+            subject="intelligence",
         )
 
 

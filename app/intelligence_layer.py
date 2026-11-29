@@ -1012,6 +1012,26 @@ def run_cycle(cfg, conn, ctx, now=None):
         return _finish(conn, ctx, "skipped", started, [], [],
                        "no modules granted", notes=notes())
 
+    # A CYCLE THAT FOLLOWS A MODEL FAILURE PREFLIGHTS THE ENDPOINT FIRST.
+    # Views and advisors cost minutes; one 16-token POST says in seconds
+    # whether the model is still down, and if it is, the cycle records that
+    # and stops instead of producing another late, expensive duplicate failure.
+    last_detail = str(last.get("detail") or "") if last is not None else ""
+    if (last is not None and last["status"] == "error"
+            and last_detail.startswith("model call failed")):
+        try:
+            adv = next((a for a in intelligence.platform_advisors(cfg)
+                        if a.id == "llm"), None)
+            if adv is not None and adv.configured:
+                llm_advisor.OpenAIClient(adv.endpoint, adv.api_key,
+                                         adv.model, timeout_s=30).probe()
+        except llm_advisor.ModelError as exc:
+            return _finish(conn, ctx, "error", started, granted, [],
+                           "model call failed (preflight, views and advisors"
+                           " skipped): %s" % exc, notes=notes())
+        except Exception as exc:                   # noqa: BLE001 - isolated
+            ctx.note("model preflight could not run: %s" % exc)
+
     specs = getattr(ctx, "specs", {}) or {}
     max_days = getattr(cfg, "advisor_max_history_days", 30)
     views, read, failed_views = {}, [], []

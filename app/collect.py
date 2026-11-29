@@ -612,6 +612,17 @@ def collect_once(cfg, conn, dry_run=False, hosts_only=None, healer=None):
     ctx = checks.Context(cfg, specs, {}, docker=None, check_classes=classes,
                          modules=enabled)
     ctx.hosts_only = hosts_only
+    # THE ENGINE-HEALTH CHECK NEEDS THE LAST FEW CYCLES, read here where the
+    # collector already holds the connection. A locked or half-migrated store
+    # must not kill the epoch, so a dead read becomes None, which the check
+    # reports as UNKNOWN.
+    try:
+        ctx.intelligence_cycles = (
+            store.recent_intelligence_cycles(conn, 3)
+            if conn is not None else None)
+    except Exception as exc:                       # noqa: BLE001 - isolated
+        ctx.intelligence_cycles = None
+        ctx.note("could not read intelligence cycles: %s" % exc)
 
     attempts = {}
     preload_modules(cfg, ctx, attempts)

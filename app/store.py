@@ -785,6 +785,14 @@ def last_intelligence_cycle(conn):
     return dict(row) if row else None
 
 
+def recent_intelligence_cycles(conn, n=3):
+    # THE LAST N CYCLES, NEWEST FIRST, for the engine-health check: cycles[0]
+    # is the latest pass.
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM intelligence_cycle ORDER BY id DESC LIMIT ?",
+        (int(n),)).fetchall()]
+
+
 def list_intelligence_usage(conn, cycle_id):
     return [dict(r) for r in conn.execute(
         "SELECT * FROM intelligence_usage WHERE cycle_id = ? ORDER BY module",

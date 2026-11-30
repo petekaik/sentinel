@@ -278,7 +278,7 @@ def test_octet_string_round_trip(results):
 def test_oid_round_trip(results):
     cases = [
         "1.3.6.1.2.1.1.1.0",
-        "1.3.6.1.4.1.2021.10.1.3.1",
+        "1.3.6.1.4.1.2021.10.1.3.1",  # check-allow: SNMP OID, not an address
         "1.3.6.1.2.1.2.2.1.8.1",
         "1.3.6.1.4.1.9999.1",          # a multi-byte arc
         "1.3.6.1.4.1.2021.4.6.0",

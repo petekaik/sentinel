@@ -61,16 +61,16 @@ COUNTER_PREFIXES = {
     "1.3.6.1.2.1.31.1.1.1.11": "ifHCOutUcastPkts",
     "1.3.6.1.2.1.31.1.1.1.12": "ifHCOutMulticastPkts",
     "1.3.6.1.2.1.31.1.1.1.13": "ifHCOutBroadcastPkts",
-    "1.3.6.1.2.1.10.7.2.1.2": "dot3StatsFCSErrors",
-    "1.3.6.1.2.1.10.7.2.1.3": "dot3StatsSingleCollisionFrames",
-    "1.3.6.1.2.1.10.7.2.1.4": "dot3StatsMultipleCollisionFrames",
-    "1.3.6.1.2.1.10.7.2.1.5": "dot3StatsSQETestErrors",
-    "1.3.6.1.2.1.10.7.2.1.6": "dot3StatsDeferredTransmissions",
-    "1.3.6.1.2.1.10.7.2.1.7": "dot3StatsLateCollisions",
-    "1.3.6.1.2.1.10.7.2.1.8": "dot3StatsExcessiveCollisions",
-    "1.3.6.1.2.1.10.7.2.1.9": "dot3StatsInternalMacTransmitErrors",
-    "1.3.6.1.2.1.10.7.2.1.10": "dot3StatsCarrierSenseErrors",
-    "1.3.6.1.2.1.10.7.2.1.13": "dot3StatsInternalMacReceiveErrors",
+    "1.3.6.1.2.1.10.7.2.1.2": "dot3StatsFCSErrors",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.3": "dot3StatsSingleCollisionFrames",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.4": "dot3StatsMultipleCollisionFrames",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.5": "dot3StatsSQETestErrors",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.6": "dot3StatsDeferredTransmissions",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.7": "dot3StatsLateCollisions",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.8": "dot3StatsExcessiveCollisions",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.9": "dot3StatsInternalMacTransmitErrors",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.10": "dot3StatsCarrierSenseErrors",  # check-allow: SNMP OID, not an address
+    "1.3.6.1.2.1.10.7.2.1.13": "dot3StatsInternalMacReceiveErrors",  # check-allow: SNMP OID, not an address
     "1.3.6.1.2.1.17.2.15.1.2": "dot1dStpPortPathCost",
     "1.3.6.1.4.1.41112.1.6.1.1.1.4": "unifiRadioRxPackets",
     "1.3.6.1.4.1.41112.1.6.1.1.1.5": "unifiRadioTxPackets",

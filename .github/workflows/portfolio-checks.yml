@@ -1,0 +1,9 @@
+name: Portfolio checks
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  checks:
+    uses: petekaik/petekaik.github.io/.github/workflows/portfolio-checks.yml@master

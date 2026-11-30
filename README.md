@@ -6,7 +6,7 @@ remedies it is allowed to perform.
 
 **Targets are plugins; the CuBox fleet is tenant #1, not the subject.** That
 first adapter covers two SolidRun i4Pro nodes, a Storage-NAS, a Backup-NAS and a
-TVHeadend container. Unifi gear and home automation are the next ones — so the
+TVHeadend container. Unifi gear and home automation are the next ones, so the
 platform is written for targets that do not exist yet.
 
 Python 3 **standard library only**: `sqlite3`, `http.server`, `subprocess`,
@@ -22,7 +22,7 @@ the design:
 
 - a monitor that has stopped collecting looks **exactly** like a healthy fleet;
 - the monitored boxes run volatile 32 MB journald and neither NAS keeps a system
-  log, so there is **no persistent log anywhere in the fleet** — this container's
+  log, so there is **no persistent log anywhere in the fleet**; this container's
   `journal` table is the only durable log that will ever exist;
 - and this project has four times shipped a check that reported success while
   measuring nothing.
@@ -34,8 +34,8 @@ Most of what follows is a consequence of the third one.
 Every rule here has a measured failure behind it, and the failure is recorded
 rather than summarised away.
 
-**Absent data is never green.** Grading is three-valued — OK / WARN / FAIL /
-**UNKNOWN** — and UNKNOWN is a first-class outcome, not an error state. "The
+**Absent data is never green.** Grading is three-valued: OK / WARN / FAIL /
+**UNKNOWN**, and UNKNOWN is a first-class outcome, not an error state. "The
 answer is no" must never share a branch with "I could not ask", because they call
 for different remedies. A reading of `None` can only ever produce UNKNOWN.
 
@@ -46,7 +46,7 @@ as if it graded.
 
 **Incidents are keyed on `(target, check_id, subject)`**, and the subject has to
 be identical on every path a check can take. One check that varied it reported
-five consecutive `ok` observations against an incident row still `open` — it
+five consecutive `ok` observations against an incident row still `open`; it
 could never resolve.
 
 **`dismissed` is not `resolved`.** Dismissing records that a human decided;
@@ -54,7 +54,7 @@ could never resolve.
 it. UNKNOWN freezes an incident rather than closing it.
 
 **Every guard gets mutation-tested.** Revert it in a scratch copy and watch the
-suite go red. A test that cannot fail is not evidence — and a verification that
+suite go red. A test that cannot fail is not evidence, and a verification that
 re-types the code it checks agrees with any bug in that code, so it extracts
 rather than restates.
 
@@ -68,15 +68,15 @@ One container, four concerns, one image.
 | Process | Role |
 |---|---|
 | collector | a loop on `MONITOR_INTERVAL` (default 60 s). Probes every host once, evaluates every check, and writes samples, verdicts and incidents |
-| dashboard | an HTTP server on 8787 serving the committed React SPA, the legacy JSON endpoints and `/api/v1` — reads open on the LAN, writes Bearer-token gated |
+| dashboard | an HTTP server on 8787 serving the committed React SPA, the legacy JSON endpoints and `/api/v1`: reads open on the LAN, writes Bearer-token gated |
 | healer | called by the collector *after* the epoch's evidence is durable; executes an action only when that module's authority ladder permits it, every gate passes, and a dry run has succeeded |
-| advisors | run *after* the epoch record is written; each gets a fresh, bounded, read-only snapshot of the store and may only emit insights and proposed changes — never a write to a check, an incident or a threshold |
+| advisors | run *after* the epoch record is written; each gets a fresh, bounded, read-only snapshot of the store and may only emit insights and proposed changes, never a write to a check, an incident or a threshold |
 
 The healer's ordering is not cosmetic: a remedy acts on the epoch's evidence, so that
 evidence has to be in the store first (a post-check of `unknown` can still be explained
 afterwards). Advisors run later still, after `collector_run` records the epoch, so an
 advisor that hangs or overruns cannot take away the dashboard's proof that the monitor is
-alive. A dry run skips both — the mode whose contract is "claims nothing" must not be able
+alive. A dry run skips both; the mode whose contract is "claims nothing" must not be able
 to act or advise.
 
 The collector runs *on* the Storage-NAS, so its checks for that host are local
@@ -87,20 +87,20 @@ host per epoch.
 
 Every remote command is bounded **client-side**. This is not tidiness: the
 monitored boxes' state mount is hard with no `soft`/`timeo`/`retrans`, so a
-`stat` against a dead host blocks forever in D state — and `timeout -s KILL`
+`stat` against a dead host blocks forever in D state, and `timeout -s KILL`
 cannot kill D state. There is deliberately no per-epoch deadline; a slow epoch is
 visible through the staleness banner rather than truncated, because skipping a
 host and failing to reach one must not produce the same reading.
 
-The full design — every check, the store schema, the HTTP surface, the accepted
-risks — is in [`docs/architecture.md`](docs/architecture.md). That document is
+The full design (every check, the store schema, the HTTP surface, the accepted
+risks) is in [`docs/architecture.md`](docs/architecture.md). That document is
 the authority; this file is the front door.
 
 ## The dashboard, the API and the SPA
 
 The page is a **committed React build**: source in `frontend/`, output in
 `app/static/`, built by `scripts/build-frontend.sh` (`npm ci && npm run build`)
-and committed with the tree. Node is a development tool only — the `Dockerfile`
+and committed with the tree. Node is a development tool only; the `Dockerfile`
 never runs npm, and the image refuses to build if `app/static/index.html` is
 absent. After changing frontend source, run the build and commit `app/static/`.
 
@@ -120,7 +120,7 @@ without one.
 | `GET /api/v1/settings` | effective values with the layer that won (`db`, `env`, `default`); a secret reports `secret_set` only |
 | `GET /api/v1/incidents` | live incidents, terminal history, collector freshness |
 | `GET /api/v1/insights` | advisor insights, newest first |
-| `GET /api/v1/proposals` | `{pending, expired}` — an expired proposal is shown and may not be decided |
+| `GET /api/v1/proposals` | `{pending, expired}`: an expired proposal is shown and may not be decided |
 | `PUT /api/v1/modules/<id>/settings` | validate the whole body, write the overrides, audit; 422 on any invalid key |
 | `DELETE /api/v1/modules/<id>/settings/<key>` | remove one override, falling back to `.env`/default |
 | `PUT /api/v1/modules/<id>/enabled` | enable/disable a module; a disabled module stays configurable |
@@ -137,7 +137,7 @@ default**. The effective view is rebuilt at the start of every collection and,
 on the read side, by `GET /api/v1/modules` and `GET /api/v1/settings`; other
 reads (status, incidents, proposals) may be at most one collection interval
 stale. A save therefore applies on the **next collection** with no restart. A
-`list` setting is validated against its `item_fields` — every
+`list` setting is validated against its `item_fields`: every
 required field present and **no undeclared field**, so a device row carrying
 `community` is a 422 rather than a 200 that discards it. Secrets are write-only
 (a blank value on save means unchanged; DELETE removes the override), redacted
@@ -150,7 +150,7 @@ while the page stays readable. Reads keep the existing LAN bypass.
 
 ### SNMP devices
 
-The `snmp` module monitors switches, PDUs and UPSes over **v2c, read-only** — it
+The `snmp` module monitors switches, PDUs and UPSes over **v2c, read-only**; it
 sends `GET` only and never writes to a device. Devices and OID rows are ordinary
 settings, edited on the settings page or in `.env`:
 
@@ -162,7 +162,7 @@ SNMP_TIMEOUT_S    per-request UDP timeout (>= 1); one retry is fixed in the clie
 ```
 
 Each enabled device gets a reachability row (`subject = device`): a timeout is
-**FAIL**. Its OID rows are **UNKNOWN** while the device is down — one dead
+**FAIL**. Its OID rows are **UNKNOWN** while the device is down; one dead
 device makes one red row and a column of grey, not a page of red. `noSuchObject`
 is UNKNOWN naming the OID, and the device stays reachable. A device with no
 community entry is not polled at all. The full model, grading table and
@@ -180,7 +180,7 @@ thing.
 | 75 check instances across 4 hosts | **built** |
 | module contract and discovery; the fleet behind `app/modules/fleet/` | **built** |
 | settings store, write API and the committed React SPA (`app/settingsapi.py`, `frontend/`, `app/static/`) | **built** |
-| `snmp` module — settings-driven v2c devices, OID checks and reachability (`app/modules/snmp/`) | **built** |
+| `snmp` module: settings-driven v2c devices, OID checks and reachability (`app/modules/snmp/`) | **built** |
 | operator commands, resource locks and the command audit (`app/commands.py`, `app/ctl.py`) | **built; `serial_break` is declared but its write path is not wired, and it refuses outside a dry run** |
 | remediation engine and the authority ladder (`app/heal.py`, `app/actions.py`) | **built; off by default** |
 | advisors (`app/advisors.py`, `app/intelligence.py`) | **built; the reference advisor runs by default** |
@@ -191,14 +191,14 @@ thing.
 independent places: `MONITOR_REMEDIES=0` is the process kill switch, and the fleet module
 ships at authority `off`. Both are deliberate defaults. Enabling remedies without a
 callable engine makes the process refuse to start rather than pretend. `dismiss` is not a
-remedy — it is an operator verb and it changes nothing about the fleet.
+remedy; it is an operator verb and it changes nothing about the fleet.
 
 **The LLM advisor has a real transport and is still off by default.** Configuring
 `SENTINEL_LLM_*` (provider **and** endpoint) makes the advisor selectable; naming it in
 `SENTINEL_ADVISORS` is a separate, explicit egress decision. It then sends one bounded,
 redacted pack per intelligence cycle and never joins the default selector. `author=auto`
 is **reserved** in this delivery: the model may propose an additive change, but no
-unattended producer applies it — every model change is a proposal for a human.
+unattended producer applies it: every model change is a proposal for a human.
 
 ## Layout
 
@@ -235,7 +235,7 @@ docs/          architecture.md, and the publishing runbook
 ```
 
 Each module lives under `app/modules/<id>/` and carries its own `thresholds.conf`,
-`settings.py`, `preload.py`, `checks/`, and — when it has them — `commands.py`,
+`settings.py`, `preload.py`, `checks/`, and (when it has them) `commands.py`,
 `actions.py` and `advisors.py`. Module discovery is by package, not by a list in a
 platform file.
 
@@ -260,13 +260,13 @@ Deploying is separate, because it is not "docker compose up":
 ./deploy.sh --logs             # follow the container log
 ./deploy.sh --dismiss          # list the live incidents
 
-# Modules — what was discovered, and what state each is in
+# Modules: what was discovered, and what state each is in
 ./deploy.sh --modules          # id, enabled/disabled, order, targets, check count
 #                              #   checks= counts the module's own expanded checks;
 #                              #   the platform's spec_coverage/module-audit checks
 #                              #   are not included.
 
-# Commands — explicit operator operations, never automatic
+# Commands: explicit operator operations, never automatic
 ./deploy.sh --list-commands    # module commands, their arguments and danger level
 ./deploy.sh --list-runs        # the command audit
 ./deploy.sh --run fleet.serial_status
@@ -274,7 +274,7 @@ Deploying is separate, because it is not "docker compose up":
 ./deploy.sh --run fleet.serial_break --arg box=cubox-1 --dry-run
 ./deploy.sh --run fleet.serial_status --actor alice   # audit attribution
 
-# Proposals — the human decision a propose-level action waits on
+# Proposals: the human decision a propose-level action waits on
 ./deploy.sh --proposals        # the queue; a lapsed row shows as expired
 ./deploy.sh --approve 3        # still passes every engine gate and ladder check
 ./deploy.sh --reject 3         # decided; it can never execute
@@ -287,15 +287,15 @@ Deploying is separate, because it is not "docker compose up":
 ./deploy.sh --revert-threshold <spec_id>   # restore the band the file declares
 ```
 
-Three things travel with the image and are not in it — the ssh key,
-`known_hosts`, the operator's `.env` — and each has a way of being silently wrong
+Three things travel with the image and are not in it (the ssh key,
+`known_hosts`, the operator's `.env`), and each has a way of being silently wrong
 that produces a permanently grey or permanently green fleet. That is why the
 deploy is a script rather than a compose invocation.
 
 ## Configuration
 
 **`.env` on the NAS wins.** It is created once from `.env.example`, excluded
-from every rsync, and never overwritten — several of its values are judgements
+from every rsync, and never overwritten; several of its values are judgements
 made against the fleet as it is, and a deploy that reset it would silently revert
 a correction. `MONITOR_DATA` in it points at the SQLite store, which **outlives
 the container**: move it without moving the store and the monitor starts on an
@@ -366,7 +366,7 @@ host, so it does not belong in a tree that gets a remote.
 `FLEET_REPO` exists for exactly one check: this monitor's **public** key must
 match the one the fleet image installs into `authorized_keys`. That fact is T1
 content and belongs to the fleet, so this repo reads it rather than owning it. If
-the checkout is missing, `deploy.sh` **fails loudly** — a monitor whose key no
+the checkout is missing, `deploy.sh` **fails loudly**: a monitor whose key no
 longer matches reports every host as UNKNOWN and looks like an outage, which is
 not a thing to skip past.
 

@@ -1,6 +1,6 @@
 # sentinel — fleet monitoring + safe auto-healing for the CuBox fleet.
 #
-# Location on Storage-NAS: /share/CACHEDEV1_DATA/Programs/sentinel/compose.yml
+# Location on Storage-NAS: /share/CACHEDEV1_DATA/Programs/sentinel/compose.yml  # secretscan:ignore (deploy location note, already public)
 # Deployed by deploy.sh, which is also what installs the ssh
 # material, the threshold file and the reference worker.sh. Do not `docker
 # compose up` this by hand before the script has run once: the tree it mounts
@@ -16,6 +16,11 @@
 services:
 
   monitor:
+    # IPv6 (ULA via SLAAC), 2026-11-30: eth1 macvlan has EnableIPv6=false, so re-enable per container.
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "0"
+      net.ipv6.conf.default.disable_ipv6: "0"
+      net.ipv6.conf.eth0.disable_ipv6: "0"
     build:
       context: .
       dockerfile: Dockerfile

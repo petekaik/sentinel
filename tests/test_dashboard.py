@@ -1304,6 +1304,65 @@ def test_the_newest_epoch_read_uses_an_index(results):
         "and a live monitor then reads as a dead one" % (plan,))
 
 
+def test_the_row_summary_never_scans_a_table(results):
+    """Measured 2026-12-29 at 9.6 M `check_run` rows / 3.4 GB: `COUNT(*)` over
+    every table was 22.8 s of a 26.7 s build_state. The statements are captured
+    from the real call, not re-typed."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        conn = store.connect(os.path.join(tmpdir, "monitor.sqlite"))
+        store.init(conn)
+        for seq in (1, 2, 3):
+            conn.execute("INSERT INTO check_run (ts, epoch_seq, target, "
+                         "check_id, status) VALUES (1, ?, 't', 'c', 'ok')",
+                         (seq,))
+        conn.commit()
+        seen = []
+        conn.set_trace_callback(seen.append)
+        summary = store.db_summary(conn)
+        conn.set_trace_callback(None)
+        scans = [r[3] for sql in seen
+                 for r in conn.execute("EXPLAIN QUERY PLAN " + sql)
+                 if r[3].startswith("SCAN") and "CONSTANT" not in r[3]]
+        conn.close()
+    results.check(
+        "db_summary reads no table end to end",
+        len(seen) == len(summary) and not scans,
+        "%d statement(s), scans=%r -- every dashboard request pays for these, "
+        "and the cost grows with the store" % (len(seen), scans))
+    results.check(
+        "db_summary still tells an empty table from a filled one",
+        summary["check_run"] == 3 and summary["incident"] == 0,
+        "summary=%r" % (summary,))
+
+
+def test_the_health_probe_does_not_build_the_page(results):
+    """The container's probe gives up after 5 s. It needs the collector's
+    liveness and nothing else, so a slow page must not read as a dead monitor
+    (measured 2026-12-29: 26.7 s against 0.2 s)."""
+    tmpdir = tempfile.mkdtemp()
+    real = web.build_state
+    try:
+        d = Dash(tmpdir)
+        d.epoch()
+        httpd, base = _serve(d.cfg)
+
+        def boom(*_a, **_k):
+            raise AssertionError("/healthz built the whole page")
+        web.build_state = boom
+        try:
+            code, _hdrs, body = _get(base + "/healthz")
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+        results.check(
+            "/healthz answers without building the page",
+            code == 200 and body.startswith("collector "),
+            "code=%s body=%r" % (code, body[:200]))
+    finally:
+        web.build_state = real
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 # ---------------------------------------------------------------------------
 # 15. A pending incident is not on the board
 # ---------------------------------------------------------------------------
@@ -1809,6 +1868,8 @@ TESTS = (test_empty_store_is_loud,
          test_status_api_is_a_stable_contract,
          test_the_verdict_distinguishes_stale_from_never_collected,
          test_the_newest_epoch_read_uses_an_index,
+         test_the_row_summary_never_scans_a_table,
+         test_the_health_probe_does_not_build_the_page,
          test_a_pending_incident_is_not_on_the_board,
          test_each_enabled_module_is_named_with_its_tiles,
          test_a_disabled_module_is_loud_and_has_no_tiles,

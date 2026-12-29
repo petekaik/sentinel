@@ -1790,6 +1790,11 @@ def db_summary(conn):
     there is nothing" from "the query returned nothing because the database
     answered with an empty result set". A renderer that treats those as the same
     thing prints a clean fleet while blind.
+
+    THE ROWID SPAN, NOT `COUNT(*)`: a count scans the table, which was 22.8 s
+    per page build at 9.6 M `check_run` rows (measured 2026-12-29). The span is
+    two index lookups. It is 0 exactly when the table is empty, and an upper
+    bound on the count once rows have been deleted.
     """
     out = {}
     for table in ("sample", "check_run", "collection_attempt", "incident",
@@ -1798,7 +1803,8 @@ def db_summary(conn):
                   "threshold_override", "setting", "setting_change"):
         try:
             out[table] = conn.execute(
-                "SELECT COUNT(*) AS n FROM %s" % table
+                "SELECT COALESCE((SELECT MAX(rowid) FROM %s) - "
+                "(SELECT MIN(rowid) FROM %s) + 1, 0) AS n" % (table, table)
             ).fetchone()["n"]
         except sqlite3.Error as exc:
             # A failure here is reported, never zeroed.

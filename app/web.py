@@ -905,9 +905,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             if path == "/healthz":
-                state = build_state(cfg, conn)
+                # Liveness only: building the page here outran the probe's 5 s
+                # and reported a running monitor as a dead one.
+                _last, _n, age, staleness = _collector_liveness(
+                    cfg, conn, time.time())
                 body = "collector %s (last collection %s)\n" % (
-                    state["staleness"], _age(state["last_age_s"]))
+                    staleness, _age(age))
                 self._send(200, body, "text/plain; charset=utf-8")
                 return
             if path == "/api/status.json":
